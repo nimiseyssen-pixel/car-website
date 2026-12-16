@@ -1,0 +1,651 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Redline</title>
+<meta name="claude:search" content="Redline is a daily car guessing game in the style of Wordle. Type a car model, get color-coded clues on make, country, body style, year, horsepower, drivetrain and engine, and find the mystery car in seven guesses. Includes unlimited free play and streak stats.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800;900&display=swap">
+<style>
+/* Layout: one centered column; signage header, search, then a timing-sheet of guess rows */
+:root{--bg:#eef0ee;--panel:#fff;--fg:#171a1d;--mute:#5b636b;--line:#cdd2d4;--accent:#c8102e;--hit:#177245;--near:#f2b705;--near-fg:#1d1600;--miss:#4a5259;--sign:#0f5c3a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111316;--panel:#1b1f23;--fg:#eceeef;--mute:#98a1a9;--line:#30363c;--accent:#ff4d5e;--hit:#1f8a55;--miss:#3a4148;--sign:#12684a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#111316;--panel:#1b1f23;--fg:#eceeef;--mute:#98a1a9;--line:#30363c;--accent:#ff4d5e;--hit:#1f8a55;--miss:#3a4148;--sign:#12684a;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:Overpass,"Helvetica Neue",Arial,sans-serif;font-size:15px;line-height:1.45}
+main{max-width:780px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{background:var(--sign);color:#fff;border-radius:10px;padding:5px}
+header>div{border:2px solid #fff;border-radius:6px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:34px;font-weight:900;letter-spacing:.02em;line-height:1;text-transform:uppercase}
+header p{margin:4px 0 0;font-weight:600}
+button{font:inherit;font-weight:800;cursor:pointer;border-radius:6px;border:2px solid var(--line);background:var(--panel);color:var(--fg);padding:7px 14px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.modes{display:flex;gap:6px}
+.modes button{background:transparent;border-color:#fff;color:#fff}
+.modes button[aria-pressed="true"]{background:#fff;color:#0f5c3a}
+.tach{display:flex;gap:4px;margin:18px 0 6px}
+.tach i{flex:1;height:10px;background:var(--line);transform:skewX(-20deg)}
+.tach i.on{background:var(--fg)}
+.tach i.on:nth-last-child(-n+2){background:var(--accent)}
+#count{color:var(--mute);font-weight:600;margin:0 0 10px;font-variant-numeric:tabular-nums}
+.search{position:relative}
+input{width:100%;font:inherit;font-size:18px;font-weight:600;padding:13px 14px;border:2px solid var(--fg);border-radius:8px;background:var(--panel);color:var(--fg)}
+input:disabled{opacity:.5}
+#list{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;background:var(--panel);border:2px solid var(--fg);border-radius:8px;max-height:290px;overflow:auto}
+#list li{padding:8px 10px;border-radius:5px;cursor:pointer;font-weight:600}
+#list li[aria-selected="true"]{background:var(--fg);color:var(--bg)}
+#rows{display:flex;flex-direction:column;gap:14px;margin-top:18px}
+.row h2{margin:0 0 5px;font-size:16px;font-weight:800}
+.tiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.t{background:var(--miss);color:#fff;border-radius:6px;min-height:64px;padding:5px 3px;display:flex;flex-direction:column;justify-content:center;text-align:center;overflow-wrap:anywhere}
+.t small{font-size:11px;font-weight:600;opacity:.85}
+.t b{font-size:14px;line-height:1.15;font-variant-numeric:tabular-nums}
+.t.hit{background:var(--hit)}
+.t.near{background:var(--near);color:var(--near-fg)}
+.new .t{animation:flip .35s ease both;animation-delay:calc(var(--i)*90ms)}
+@keyframes flip{from{transform:rotateX(90deg)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.new .t{animation:none}}
+@media (max-width:560px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+#end{margin-top:18px;background:var(--panel);border:2px solid var(--fg);border-radius:10px;padding:16px}
+#end h2{margin:0 0 4px;font-size:24px;font-weight:900}
+#end p{margin:0 0 12px}
+#share{width:100%;margin-top:10px;font:inherit;border:1px solid var(--line);border-radius:6px;padding:8px;background:var(--bg);color:var(--fg)}
+.stats{display:flex;flex-wrap:wrap;gap:8px 28px;margin:0 0 12px}
+.stats div{font-size:13px;color:var(--mute)}
+.stats b{display:block;font-size:24px;color:var(--fg);font-variant-numeric:tabular-nums}
+footer{margin-top:28px;border-top:1px solid var(--line);padding-top:14px;color:var(--mute)}
+.key{display:flex;flex-wrap:wrap;gap:8px 18px;margin-bottom:8px}
+.key span::before{content:"";display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px;background:var(--miss)}
+.key .g::before{background:var(--hit)}.key .y::before{background:var(--near)}
+</style>
+<main>
+<header><div>
+ <div><h1>Redline</h1><p>Guess the mystery car in 7</p></div>
+ <div class="modes"><button id="mDaily" aria-pressed="true">Daily</button><button id="mFree" aria-pressed="false">Free play</button></div>
+</div></header>
+<div class="tach" id="tach" aria-hidden="true"></div>
+<p id="count"></p>
+<div class="search">
+ <input id="q" role="combobox" aria-controls="list" aria-expanded="false" aria-label="Guess a car" autocomplete="off" placeholder="Type a make or model, e.g. Ferrari">
+ <ul id="list" role="listbox" hidden></ul>
+</div>
+<section id="end" hidden aria-live="polite"></section>
+<div id="rows" aria-live="polite"></div>
+<footer>
+ <div class="key"><span class="g">Exact match</span><span class="y">Close</span><span>No match</span></div>
+ <p>↑ ↓ means the mystery car's year or power is higher or lower. Close means: year within 5, power within 50 hp, country on the same continent, a similar body style, or the same number of cylinders. Year is when that version launched, and power is an approximate factory figure.</p>
+</footer>
+</main>
+<script>
+// make|model|body|year|hp|drive|engine
+const RAW=`Acura|NSX (1990)|Coupe|1990|270|RWD|V6
+Alfa Romeo|Giulia Quadrifoglio|Sedan|2016|505|RWD|V6
+Aston Martin|DB5|Coupe|1963|282|RWD|I6
+Audi|Quattro|Coupe|1980|197|AWD|I5
+Audi|R8 V8 (2007)|Coupe|2007|414|AWD|V8
+Audi|RS6 Avant (C8)|Wagon|2019|591|AWD|V8
+Bentley|Continental GT (2003)|Coupe|2003|552|AWD|W12
+BMW|M3 (E30)|Coupe|1986|192|RWD|I4
+BMW|M3 (E46)|Coupe|2000|338|RWD|I6
+BMW|M5 (E60)|Sedan|2004|500|RWD|V10
+Bugatti|Veyron|Coupe|2005|987|AWD|W16
+Bugatti|Chiron|Coupe|2016|1479|AWD|W16
+Cadillac|Escalade (1999)|SUV|1999|255|AWD|V8
+Chevrolet|Corvette Stingray (C8)|Coupe|2020|490|RWD|V8
+Chevrolet|Bel Air (1957)|Sedan|1957|162|RWD|V8
+Dodge|Viper RT/10 (1992)|Roadster|1992|400|RWD|V10
+Dodge|Challenger Hellcat|Coupe|2015|707|RWD|V8
+Ferrari|F40|Coupe|1987|471|RWD|V8
+Ferrari|Testarossa|Coupe|1984|385|RWD|Flat-12
+Ferrari|Enzo|Coupe|2002|651|RWD|V12
+Fiat|500 (1957)|Hatchback|1957|13|RWD|I2
+Ford|Model T|Sedan|1908|20|RWD|I4
+Ford|Mustang (1965)|Coupe|1964|101|RWD|I6
+Ford|GT (2005)|Coupe|2004|550|RWD|V8
+Ford|F-150 Raptor (2017)|Pickup|2017|450|AWD|V6
+Honda|S2000|Roadster|1999|240|RWD|I4
+Honda|Civic Type R (FK8)|Hatchback|2017|316|FWD|I4
+Hyundai|Ioniq 5 (RWD Long Range)|SUV|2021|225|RWD|Electric
+Jaguar|E-Type|Coupe|1961|265|RWD|I6
+Jeep|Wrangler (JL)|SUV|2018|285|AWD|V6
+Kia|Stinger GT|Sedan|2017|365|RWD|V6
+Lamborghini|Miura|Coupe|1966|345|RWD|V12
+Lamborghini|Countach LP400|Coupe|1974|370|RWD|V12
+Lamborghini|Aventador LP700-4|Coupe|2011|691|AWD|V12
+Lancia|Delta HF Integrale|Hatchback|1987|182|AWD|I4
+Land Rover|Range Rover (1970)|SUV|1970|130|AWD|V8
+Lexus|LFA|Coupe|2010|553|RWD|V10
+Lotus|Elise (1996)|Roadster|1996|118|RWD|I4
+Mazda|MX-5 Miata (1989)|Roadster|1989|116|RWD|I4
+Mazda|RX-7 (FD)|Coupe|1992|252|RWD|Rotary
+McLaren|F1|Coupe|1992|618|RWD|V12
+McLaren|P1|Coupe|2013|903|RWD|V8
+Mercedes-Benz|300 SL Gullwing|Coupe|1954|215|RWD|I6
+Mercedes-Benz|G 63 AMG (2018)|SUV|2018|577|AWD|V8
+Mini|Cooper S (1963)|Hatchback|1963|70|FWD|I4
+Mitsubishi|Lancer Evolution IX|Sedan|2005|286|AWD|I4
+Nissan|Skyline GT-R (R34)|Coupe|1999|276|AWD|I6
+Nissan|GT-R (R35)|Coupe|2007|473|AWD|V6
+Nissan|Leaf (2010)|Hatchback|2010|107|FWD|Electric
+Porsche|911 Turbo (930)|Coupe|1975|256|RWD|Flat-6
+Porsche|918 Spyder|Roadster|2013|875|AWD|V8
+Porsche|Taycan Turbo S|Sedan|2019|750|AWD|Electric
+Rolls-Royce|Phantom (2003)|Sedan|2003|453|RWD|V12
+Subaru|Impreza WRX STI (2004 US)|Sedan|2003|300|AWD|Flat-4
+Tesla|Model S P100D|Sedan|2016|762|AWD|Electric
+Tesla|Cybertruck Cyberbeast|Pickup|2023|845|AWD|Electric
+Toyota|Supra Turbo (A80)|Coupe|1993|320|RWD|I6
+Toyota|AE86 Corolla GT|Coupe|1983|128|RWD|I4
+Toyota|Prius (1997)|Sedan|1997|70|FWD|I4
+Toyota|Hilux (1968)|Pickup|1968|70|RWD|I4
+Volkswagen|Beetle (1938)|Sedan|1938|24|RWD|Flat-4
+Volkswagen|Golf GTI (Mk1)|Hatchback|1976|110|FWD|I4
+Volvo|850 T-5R Estate|Wagon|1995|240|FWD|I5
+Volvo|240 Turbo Wagon|Wagon|1981|127|RWD|I4
+Renault|4 (1961)|Hatchback|1961|27|FWD|I4
+Renault|5 (1972)|Hatchback|1972|36|FWD|I4
+Renault|5 Turbo (1980)|Hatchback|1980|158|RWD|I4
+Renault|5 E-Tech (52 kWh)|Hatchback|2024|148|FWD|Electric
+Renault|8 Gordini|Sedan|1964|89|RWD|I4
+Renault|16 (1965)|Hatchback|1965|54|FWD|I4
+Renault|Dauphine|Sedan|1956|27|RWD|I4
+Renault|Espace (1984)|MPV|1984|108|FWD|I4
+Renault|Twingo (1993)|Hatchback|1993|54|FWD|I4
+Renault|Clio Williams|Hatchback|1993|147|FWD|I4
+Renault|Clio V6 (2001)|Hatchback|2001|227|RWD|V6
+Renault|Safrane Biturbo|Hatchback|1993|258|AWD|V6
+Renault|Sport Spider|Roadster|1996|148|RWD|I4
+Renault|Avantime V6|Coupe|2001|204|FWD|V6
+Renault|Mégane R.S. Trophy-R (2019)|Hatchback|2019|296|FWD|I4
+Renault|Mégane E-Tech (EV60)|Hatchback|2022|215|FWD|Electric
+Renault|Zoe (2012)|Hatchback|2012|87|FWD|Electric
+Toyota|Celica GT-Four (ST205)|Coupe|1994|239|AWD|I4
+Toyota|MR2 (AW11)|Coupe|1984|112|RWD|I4
+Toyota|MR2 Turbo (SW20)|Coupe|1989|222|RWD|I4
+Toyota|GR Corolla|Hatchback|2022|300|AWD|I3
+Toyota|GR Supra 3.0|Coupe|2019|335|RWD|I6
+Toyota|GR86|Coupe|2021|228|RWD|Flat-4
+Toyota|Land Cruiser FJ40|SUV|1960|125|AWD|I6
+Toyota|RAV4 (1994)|SUV|1994|120|AWD|I4
+Toyota|Corolla (1966)|Sedan|1966|60|RWD|I4
+Toyota|Camry (1982)|Sedan|1982|92|FWD|I4
+Toyota|Tacoma (1995)|Pickup|1995|142|RWD|I4
+Toyota|Sienna (1997)|MPV|1997|194|FWD|V6
+Toyota|Century (V12)|Sedan|1997|276|RWD|V12
+Toyota|Yaris (1999)|Hatchback|1999|67|FWD|I4
+Honda|Civic (1972)|Hatchback|1972|50|FWD|I4
+Honda|CR-X Si (1984)|Coupe|1984|91|FWD|I4
+Honda|Integra Type R (DC2)|Coupe|1995|197|FWD|I4
+Honda|NSX (2016)|Coupe|2016|573|AWD|V6
+Honda|Prelude (1996)|Coupe|1996|195|FWD|I4
+Honda|N600|Hatchback|1969|36|FWD|I2
+Honda|Odyssey (1999)|MPV|1998|210|FWD|V6
+Honda|CR-V (1995)|SUV|1995|126|AWD|I4
+Honda|Ridgeline (2005)|Pickup|2005|255|AWD|V6
+Nissan|240Z|Coupe|1969|151|RWD|I6
+Nissan|300ZX Twin Turbo (Z32)|Coupe|1989|300|RWD|V6
+Nissan|350Z|Coupe|2002|287|RWD|V6
+Nissan|370Z|Coupe|2008|332|RWD|V6
+Nissan|Silvia S15 Spec-R|Coupe|1999|247|RWD|I4
+Nissan|Figaro|Roadster|1991|75|FWD|I4
+Nissan|Juke (2010)|SUV|2010|188|FWD|I4
+Nissan|Micra (1982)|Hatchback|1982|50|FWD|I4
+Nissan|Frontier (2022)|Pickup|2021|310|AWD|V6
+Nissan|Qashqai (2007)|SUV|2007|114|FWD|I4
+Nissan|Ariya|SUV|2022|214|FWD|Electric
+Mazda|RX-8|Coupe|2003|238|RWD|Rotary
+Mazda|MX-5 (ND)|Roadster|2015|155|RWD|I4
+Mazda|Mazdaspeed3 (2007)|Hatchback|2007|263|FWD|I4
+Mazda|CX-5 (2012)|SUV|2012|155|FWD|I4
+Mazda|323 GT-X|Hatchback|1988|132|AWD|I4
+Mazda|MX-30|SUV|2020|143|FWD|Electric
+Subaru|360|Hatchback|1958|16|RWD|I2
+Subaru|SVX|Coupe|1991|230|AWD|Flat-6
+Subaru|Forester (1997)|SUV|1997|165|AWD|Flat-4
+Subaru|Outback (1994)|Wagon|1994|155|AWD|Flat-4
+Subaru|Legacy GT (2004)|Sedan|2004|250|AWD|Flat-4
+Subaru|BRAT|Pickup|1978|67|AWD|Flat-4
+Mitsubishi|Eclipse GSX (1995)|Coupe|1995|210|AWD|I4
+Mitsubishi|Pajero (1982)|SUV|1982|84|AWD|I4
+Mitsubishi|Lancer Evolution VI|Sedan|1999|276|AWD|I4
+Mitsubishi|Lancer Evolution X|Sedan|2007|291|AWD|I4
+Mitsubishi|L200 (2015)|Pickup|2015|178|AWD|I4
+Suzuki|Jimny (2018)|SUV|2018|100|AWD|I4
+Suzuki|Cappuccino|Roadster|1991|63|RWD|I3
+Suzuki|Swift Sport (2017)|Hatchback|2017|138|FWD|I4
+Suzuki|Vitara (1988)|SUV|1988|80|AWD|I4
+Daihatsu|Copen (2002)|Roadster|2002|63|FWD|I4
+Daihatsu|Charade GTti|Hatchback|1987|99|FWD|I3
+Isuzu|VehiCROSS|SUV|1997|215|AWD|V6
+Lexus|LS 400|Sedan|1989|250|RWD|V8
+Lexus|IS F|Sedan|2007|416|RWD|V8
+Lexus|LC 500|Coupe|2017|471|RWD|V8
+Lexus|SC 430|Roadster|2001|300|RWD|V8
+Lexus|RC F|Coupe|2014|467|RWD|V8
+Infiniti|G35 Coupe|Coupe|2002|280|RWD|V6
+Infiniti|FX45|SUV|2003|315|AWD|V8
+Infiniti|Q50 Red Sport 400|Sedan|2016|400|RWD|V6
+Acura|TLX Type S|Sedan|2021|355|AWD|V6
+Acura|RSX Type-S|Coupe|2002|200|FWD|I4
+Acura|MDX (2000)|SUV|2000|240|AWD|V6
+Hyundai|Tiburon V6|Coupe|2003|172|FWD|V6
+Hyundai|i30 N|Hatchback|2017|271|FWD|I4
+Hyundai|Ioniq 5 N|SUV|2023|641|AWD|Electric
+Hyundai|Santa Fe (2000)|SUV|2000|181|AWD|V6
+Kia|Picanto (2004)|Hatchback|2004|64|FWD|I4
+Kia|Sportage (1993)|SUV|1993|94|AWD|I4
+Kia|Telluride|SUV|2019|291|AWD|V6
+Kia|EV6 GT|SUV|2022|576|AWD|Electric
+Genesis|G70 3.3T|Sedan|2017|365|RWD|V6
+Genesis|GV80 3.5T|SUV|2020|375|AWD|V6
+BYD|Seal AWD|Sedan|2022|523|AWD|Electric
+BYD|Dolphin|Hatchback|2021|201|FWD|Electric
+Porsche|356 Speedster|Roadster|1954|54|RWD|Flat-4
+Porsche|911 (1964)|Coupe|1964|128|RWD|Flat-6
+Porsche|911 Carrera RS 2.7|Coupe|1972|207|RWD|Flat-6
+Porsche|959|Coupe|1986|444|AWD|Flat-6
+Porsche|911 GT3 RS (992)|Coupe|2022|518|RWD|Flat-6
+Porsche|911 GT2 RS (991)|Coupe|2017|691|RWD|Flat-6
+Porsche|914|Roadster|1969|79|RWD|Flat-4
+Porsche|924|Coupe|1976|125|RWD|I4
+Porsche|944 Turbo|Coupe|1985|217|RWD|I4
+Porsche|968|Coupe|1991|237|RWD|I4
+Porsche|Boxster (986)|Roadster|1996|201|RWD|Flat-6
+Porsche|Cayman GT4 (981)|Coupe|2015|380|RWD|Flat-6
+Porsche|Cayenne Turbo (2002)|SUV|2002|444|AWD|V8
+Porsche|Panamera Turbo (2009)|Hatchback|2009|493|AWD|V8
+Porsche|Macan Turbo (2014)|SUV|2014|394|AWD|V6
+BMW|Isetta 300|Hatchback|1956|13|RWD|I1
+BMW|2002 Turbo|Coupe|1973|168|RWD|I4
+BMW|3.0 CSL|Coupe|1972|203|RWD|I6
+BMW|M1|Coupe|1978|273|RWD|I6
+BMW|Z3 M Coupe|Coupe|1998|316|RWD|I6
+BMW|Z4 (E85)|Roadster|2002|228|RWD|I6
+BMW|Z8|Roadster|2000|394|RWD|V8
+BMW|850CSi|Coupe|1992|375|RWD|V12
+BMW|M3 (G80)|Sedan|2020|473|RWD|I6
+BMW|M5 (E28)|Sedan|1984|282|RWD|I6
+BMW|M5 (E39)|Sedan|1998|394|RWD|V8
+BMW|M5 (F90)|Sedan|2017|591|AWD|V8
+BMW|1M Coupe|Coupe|2011|335|RWD|I6
+BMW|i3|Hatchback|2013|168|RWD|Electric
+BMW|i8|Coupe|2014|357|AWD|I3
+BMW|X5 (1999)|SUV|1999|282|AWD|V8
+BMW|iX xDrive50|SUV|2021|516|AWD|Electric
+Mercedes-Benz|SSK|Roadster|1928|200|RWD|I6
+Mercedes-Benz|190 SL|Roadster|1955|104|RWD|I4
+Mercedes-Benz|600 Grosser|Sedan|1964|247|RWD|V8
+Mercedes-Benz|450 SEL 6.9|Sedan|1975|282|RWD|V8
+Mercedes-Benz|190E 2.5-16 Evo II|Sedan|1990|232|RWD|I4
+Mercedes-Benz|500 E (W124)|Sedan|1991|322|RWD|V8
+Mercedes-Benz|CLK GTR|Coupe|1998|604|RWD|V12
+Mercedes-Benz|SLR McLaren|Coupe|2003|617|RWD|V8
+Mercedes-Benz|SLS AMG|Coupe|2010|563|RWD|V8
+Mercedes-Benz|AMG GT S|Coupe|2014|503|RWD|V8
+Mercedes-Benz|C 63 AMG (W204)|Sedan|2008|451|RWD|V8
+Mercedes-Benz|A 45 S AMG|Hatchback|2019|415|AWD|I4
+Mercedes-Benz|CLS 500 (2004)|Sedan|2004|302|RWD|V8
+Mercedes-Benz|ML 320 (1997)|SUV|1997|215|AWD|V6
+Mercedes-Benz|AMG One|Coupe|2022|1049|AWD|V6
+Mercedes-Benz|X 350 d|Pickup|2018|255|AWD|V6
+Smart|Fortwo (1998)|Hatchback|1998|45|RWD|I3
+Smart|Roadster (2003)|Roadster|2003|80|RWD|I3
+Audi|TT (Mk1)|Coupe|1998|178|FWD|I4
+Audi|RS2 Avant|Wagon|1994|311|AWD|I5
+Audi|RS4 Avant (B5)|Wagon|1999|375|AWD|V6
+Audi|RS4 (B7)|Sedan|2005|414|AWD|V8
+Audi|RS6 (C6)|Wagon|2008|572|AWD|V10
+Audi|A2|Hatchback|1999|74|FWD|I4
+Audi|A8 (D2)|Sedan|1994|296|AWD|V8
+Audi|Q7 V12 TDI|SUV|2008|493|AWD|V12
+Audi|Sport Quattro|Coupe|1984|302|AWD|I5
+Volkswagen|Karmann Ghia|Coupe|1955|30|RWD|Flat-4
+Volkswagen|Type 2 Bus (T1)|MPV|1950|25|RWD|Flat-4
+Volkswagen|Scirocco (Mk1)|Coupe|1974|75|FWD|I4
+Volkswagen|Golf R32 (Mk4)|Hatchback|2002|237|AWD|V6
+Volkswagen|Golf R (Mk8)|Hatchback|2020|315|AWD|I4
+Volkswagen|Polo (1975)|Hatchback|1975|40|FWD|I4
+Volkswagen|Passat W8|Sedan|2001|271|AWD|W8
+Volkswagen|Touareg V10 TDI|SUV|2002|309|AWD|V10
+Volkswagen|New Beetle|Hatchback|1998|115|FWD|I4
+Volkswagen|XL1|Coupe|2013|68|RWD|I2
+Volkswagen|Amarok (2010)|Pickup|2010|161|AWD|I4
+Volkswagen|ID. Buzz|MPV|2022|201|RWD|Electric
+Volkswagen|Up!|Hatchback|2011|59|FWD|I3
+Opel|GT (1968)|Coupe|1968|89|RWD|I4
+Opel|Manta A|Coupe|1970|89|RWD|I4
+Opel|Calibra Turbo|Coupe|1992|201|AWD|I4
+Opel|Lotus Omega|Sedan|1990|377|RWD|I6
+Opel|Speedster|Roadster|2000|145|RWD|I4
+Opel|Corsa (1982)|Hatchback|1982|45|FWD|I4
+Peugeot|205 GTI 1.9|Hatchback|1986|128|FWD|I4
+Peugeot|205 T16|Hatchback|1984|197|AWD|I4
+Peugeot|106 Rallye|Hatchback|1993|99|FWD|I4
+Peugeot|306 GTI-6|Hatchback|1996|165|FWD|I4
+Peugeot|504 Coupé|Coupe|1969|102|RWD|I4
+Peugeot|406 Coupé V6|Coupe|1997|192|FWD|V6
+Peugeot|RCZ R|Coupe|2013|267|FWD|I4
+Peugeot|e-208|Hatchback|2019|134|FWD|Electric
+Peugeot|3008 (2016)|SUV|2016|129|FWD|I3
+Peugeot|508 PSE|Sedan|2020|355|AWD|I4
+Citroën|Traction Avant|Sedan|1934|32|FWD|I4
+Citroën|DS 19|Sedan|1955|74|FWD|I4
+Citroën|Méhari|Pickup|1968|29|FWD|Flat-2
+Citroën|SM|Coupe|1970|168|FWD|V6
+Citroën|GS|Sedan|1970|54|FWD|Flat-4
+Citroën|BX 16V|Hatchback|1987|158|FWD|I4
+Citroën|AX GT|Hatchback|1987|84|FWD|I4
+Citroën|Saxo VTS|Hatchback|1996|118|FWD|I4
+Citroën|C3 Pluriel|Roadster|2003|108|FWD|I4
+Citroën|Ami (2020)|Hatchback|2020|8|FWD|Electric
+DS|3 (2010)|Hatchback|2010|154|FWD|I4
+DS|7 Crossback E-Tense|SUV|2019|296|AWD|I4
+Alpine|A110 (1962)|Coupe|1962|55|RWD|I4
+Alpine|GTA V6 Turbo|Coupe|1985|197|RWD|V6
+Alpine|A110 (2017)|Coupe|2017|249|RWD|I4
+Bugatti|Type 35|Roadster|1924|90|RWD|I8
+Bugatti|Type 57SC Atlantic|Coupe|1936|197|RWD|I8
+Bugatti|Divo|Coupe|2018|1479|AWD|W16
+Dacia|1300|Sedan|1969|54|FWD|I4
+Dacia|Sandero (2008)|Hatchback|2008|74|FWD|I4
+Dacia|Duster (2010)|SUV|2010|104|FWD|I4
+Fiat|Topolino|Coupe|1936|13|RWD|I4
+Fiat|600 (1955)|Hatchback|1955|22|RWD|I4
+Fiat|124 Sport Spider|Roadster|1966|89|RWD|I4
+Fiat|Dino Coupé|Coupe|1967|158|RWD|V6
+Fiat|126|Hatchback|1972|23|RWD|I2
+Fiat|Panda (1980)|Hatchback|1980|30|FWD|I2
+Fiat|Uno Turbo|Hatchback|1985|104|FWD|I4
+Fiat|Coupé 20V Turbo|Coupe|1996|217|FWD|I5
+Fiat|500e (2020)|Hatchback|2020|117|FWD|Electric
+Abarth|695 Biposto|Hatchback|2014|187|FWD|I4
+Abarth|124 Spider|Roadster|2016|168|RWD|I4
+Alfa Romeo|Spider Duetto|Roadster|1966|108|RWD|I4
+Alfa Romeo|33 Stradale|Coupe|1967|227|RWD|V8
+Alfa Romeo|Montreal|Coupe|1970|197|RWD|V8
+Alfa Romeo|SZ|Coupe|1989|207|RWD|V6
+Alfa Romeo|147 GTA|Hatchback|2002|247|FWD|V6
+Alfa Romeo|8C Competizione|Coupe|2007|444|RWD|V8
+Alfa Romeo|4C|Coupe|2013|237|RWD|I4
+Alfa Romeo|Stelvio Quadrifoglio|SUV|2017|505|AWD|V6
+Lancia|Fulvia Coupé|Coupe|1965|80|FWD|V4
+Lancia|037 Stradale|Coupe|1982|202|RWD|I4
+Lancia|Thema 8.32|Sedan|1986|212|FWD|V8
+Lancia|Delta S4 Stradale|Hatchback|1985|247|AWD|I4
+Ferrari|275 GTB|Coupe|1964|276|RWD|V12
+Ferrari|365 GTB/4 Daytona|Coupe|1968|347|RWD|V12
+Ferrari|Dino 246 GT|Coupe|1969|192|RWD|V6
+Ferrari|308 GTB|Coupe|1975|252|RWD|V8
+Ferrari|F355|Coupe|1994|375|RWD|V8
+Ferrari|F50|Roadster|1995|513|RWD|V12
+Ferrari|550 Maranello|Coupe|1996|479|RWD|V12
+Ferrari|360 Modena|Coupe|1999|395|RWD|V8
+Ferrari|599 GTB Fiorano|Coupe|2006|612|RWD|V12
+Ferrari|California|Roadster|2008|454|RWD|V8
+Ferrari|458 Italia|Coupe|2009|562|RWD|V8
+Ferrari|FF|Hatchback|2011|651|AWD|V12
+Ferrari|LaFerrari|Coupe|2013|950|RWD|V12
+Ferrari|488 GTB|Coupe|2015|661|RWD|V8
+Ferrari|812 Superfast|Coupe|2017|789|RWD|V12
+Ferrari|Roma|Coupe|2020|612|RWD|V8
+Ferrari|296 GTB|Coupe|2021|819|RWD|V6
+Ferrari|Purosangue|SUV|2022|715|AWD|V12
+Lamborghini|350 GT|Coupe|1964|270|RWD|V12
+Lamborghini|Espada|Coupe|1968|325|RWD|V12
+Lamborghini|Jalpa|Coupe|1981|255|RWD|V8
+Lamborghini|LM002|Pickup|1986|444|AWD|V12
+Lamborghini|Diablo|Coupe|1990|485|RWD|V12
+Lamborghini|Gallardo|Coupe|2003|493|AWD|V10
+Lamborghini|Huracán LP610-4|Coupe|2014|602|AWD|V10
+Lamborghini|Urus|SUV|2018|641|AWD|V8
+Lamborghini|Revuelto|Coupe|2023|1001|AWD|V12
+Maserati|Bora|Coupe|1971|306|RWD|V8
+Maserati|Biturbo|Coupe|1981|178|RWD|V6
+Maserati|3200 GT|Coupe|1998|365|RWD|V8
+Maserati|GranTurismo (2007)|Coupe|2007|399|RWD|V8
+Maserati|MC12|Coupe|2004|621|RWD|V12
+Maserati|MC20|Coupe|2020|621|RWD|V6
+Maserati|Levante|SUV|2016|345|AWD|V6
+Pagani|Zonda C12|Coupe|1999|389|RWD|V12
+Koenigsegg|CC8S|Coupe|2002|646|RWD|V8
+Koenigsegg|Agera RS|Coupe|2015|1160|RWD|V8
+Koenigsegg|Jesko|Coupe|2022|1262|RWD|V8
+Volvo|PV544|Sedan|1958|66|RWD|I4
+Volvo|Amazon 122S|Sedan|1958|85|RWD|I4
+Volvo|740 Turbo|Wagon|1985|158|RWD|I4
+Volvo|C30 T5|Hatchback|2006|217|FWD|I5
+Volvo|XC90 V8|SUV|2005|311|AWD|V8
+Volvo|S60 R|Sedan|2004|296|AWD|I5
+Volvo|EX30 Twin Motor|SUV|2023|422|AWD|Electric
+Saab|92|Sedan|1949|25|FWD|I2
+Saab|Sonett III|Coupe|1970|64|FWD|V4
+Saab|900 Turbo|Hatchback|1979|143|FWD|I4
+Saab|9000 Aero|Hatchback|1993|222|FWD|I4
+Saab|9-3 Viggen|Hatchback|1999|225|FWD|I4
+Saab|9-5 Aero (2001)|Sedan|2001|247|FWD|I4
+Polestar|1|Coupe|2019|601|AWD|I4
+Polestar|2 Dual Motor|Hatchback|2020|402|AWD|Electric
+SEAT|600|Hatchback|1957|19|RWD|I4
+SEAT|Leon Cupra R (2002)|Hatchback|2002|207|FWD|I4
+Škoda|110 R|Coupe|1970|62|RWD|I4
+Škoda|Favorit|Hatchback|1987|62|FWD|I4
+Škoda|Octavia vRS (2000)|Hatchback|2000|178|FWD|I4
+Škoda|Superb V6 (2008)|Hatchback|2008|256|AWD|V6
+Škoda|Enyaq iV 80|SUV|2020|201|RWD|Electric
+Lada|2101|Sedan|1970|62|RWD|I4
+Lada|Niva|SUV|1977|72|AWD|I4
+Mini|John Cooper Works GP (2020)|Hatchback|2020|302|FWD|I4
+Mini|Countryman (2010)|SUV|2010|121|FWD|I4
+MG|TC|Roadster|1945|54|RWD|I4
+MG|MGA|Roadster|1955|68|RWD|I4
+MG|MGF|Roadster|1995|118|RWD|I4
+MG|MG4 XPower|Hatchback|2023|429|AWD|Electric
+Triumph|Spitfire|Roadster|1962|63|RWD|I4
+Triumph|TR6|Roadster|1969|150|RWD|I6
+Triumph|Dolomite Sprint|Sedan|1973|127|RWD|I4
+Jaguar|XK120|Roadster|1948|160|RWD|I6
+Jaguar|D-Type|Roadster|1954|250|RWD|I6
+Jaguar|Mk2 3.8|Sedan|1959|220|RWD|I6
+Jaguar|XJ-S|Coupe|1975|285|RWD|V12
+Jaguar|XJ220|Coupe|1992|542|RWD|V6
+Jaguar|XK8|Coupe|1996|290|RWD|V8
+Jaguar|S-Type R|Sedan|2002|400|RWD|V8
+Jaguar|F-Pace SVR|SUV|2018|542|AWD|V8
+Jaguar|I-Pace|SUV|2018|395|AWD|Electric
+Aston Martin|DBR1|Roadster|1956|255|RWD|I6
+Aston Martin|V8 Vantage (1977)|Coupe|1977|375|RWD|V8
+Aston Martin|DB7|Coupe|1994|335|RWD|I6
+Aston Martin|Vanquish (2001)|Coupe|2001|460|RWD|V12
+Aston Martin|DB9|Coupe|2004|450|RWD|V12
+Aston Martin|One-77|Coupe|2009|750|RWD|V12
+Aston Martin|DB11|Coupe|2016|600|RWD|V12
+Aston Martin|Valkyrie|Coupe|2021|1139|AWD|V12
+Aston Martin|DBX|SUV|2020|542|AWD|V8
+Bentley|R-Type Continental|Coupe|1952|153|RWD|I6
+Bentley|Turbo R|Sedan|1985|296|RWD|V8
+Bentley|Arnage T|Sedan|2002|450|RWD|V8
+Bentley|Bentayga W12|SUV|2016|600|AWD|W12
+Rolls-Royce|Silver Ghost|Sedan|1907|48|RWD|I6
+Rolls-Royce|Silver Shadow|Sedan|1965|172|RWD|V8
+Rolls-Royce|Ghost (2009)|Sedan|2009|563|RWD|V12
+Rolls-Royce|Wraith (2013)|Coupe|2013|624|RWD|V12
+Rolls-Royce|Spectre|Coupe|2023|577|AWD|Electric
+Land Rover|Series I|SUV|1948|50|AWD|I4
+Land Rover|Defender 90 (1990)|SUV|1990|111|AWD|I4
+Land Rover|Discovery (1989)|SUV|1989|111|AWD|I4
+Land Rover|Range Rover Evoque|SUV|2011|237|AWD|I4
+Land Rover|Defender 110 V8 (2021)|SUV|2021|518|AWD|V8
+Lotus|Seven|Roadster|1957|40|RWD|I4
+Lotus|Elan (1962)|Roadster|1962|105|RWD|I4
+Lotus|Esprit S1|Coupe|1976|160|RWD|I4
+Lotus|Esprit V8|Coupe|1996|350|RWD|V8
+Lotus|Exige (2000)|Coupe|2000|177|RWD|I4
+Lotus|Evora|Coupe|2009|276|RWD|V6
+Lotus|Evija|Coupe|2023|1972|AWD|Electric
+McLaren|MP4-12C|Coupe|2011|592|RWD|V8
+McLaren|570S|Coupe|2015|562|RWD|V8
+McLaren|720S|Coupe|2017|710|RWD|V8
+McLaren|Speedtail|Coupe|2020|1036|RWD|V8
+McLaren|Artura|Coupe|2021|671|RWD|V6
+TVR|Griffith (1991)|Roadster|1991|240|RWD|V8
+TVR|Cerbera|Coupe|1996|350|RWD|V8
+Morgan|Plus 8|Roadster|1968|160|RWD|V8
+Morgan|3 Wheeler (2011)|Roadster|2011|82|RWD|V2
+Ford|Model A|Sedan|1927|40|RWD|I4
+Ford|F-1|Pickup|1948|95|RWD|I6
+Ford|Thunderbird (1955)|Roadster|1955|193|RWD|V8
+Ford|GT40 Mk I|Coupe|1964|335|RWD|V8
+Ford|Bronco (1966)|SUV|1966|105|AWD|I6
+Ford|Escort RS Cosworth|Hatchback|1992|224|AWD|I4
+Ford|Sierra RS500|Hatchback|1987|224|RWD|I4
+Ford|RS200|Coupe|1984|247|AWD|I4
+Ford|Fiesta (1976)|Hatchback|1976|40|FWD|I4
+Ford|Ka (1996)|Hatchback|1996|59|FWD|I4
+Ford|Taurus SHO (1989)|Sedan|1989|220|FWD|V6
+Ford|Explorer (1990)|SUV|1990|155|AWD|V6
+Ford|Mustang Boss 302 (1969)|Coupe|1969|290|RWD|V8
+Ford|Mustang Mach-E GT|SUV|2021|480|AWD|Electric
+Ford|F-150 Lightning|Pickup|2022|452|AWD|Electric
+Ford|Ranger Raptor (2019)|Pickup|2018|210|AWD|I4
+Ford|Crown Victoria|Sedan|1992|190|RWD|V8
+Chevrolet|Corvette Z06 (C8)|Coupe|2022|670|RWD|V8
+Chevrolet|Corvette ZR1 (C4)|Coupe|1990|375|RWD|V8
+Chevrolet|Camaro Z/28 (1967)|Coupe|1967|290|RWD|V8
+Chevrolet|Camaro ZL1 (2017)|Coupe|2016|650|RWD|V8
+Chevrolet|Impala (1958)|Sedan|1958|145|RWD|I6
+Chevrolet|Corvair|Coupe|1960|80|RWD|Flat-6
+Chevrolet|El Camino SS (1970)|Pickup|1970|360|RWD|V8
+Chevrolet|Suburban (2000)|SUV|1999|285|AWD|V8
+Chevrolet|Bolt EV|Hatchback|2016|200|FWD|Electric
+Chevrolet|SSR|Pickup|2003|300|RWD|V8
+Dodge|Charger R/T (1968)|Coupe|1968|375|RWD|V8
+Dodge|Charger Daytona (1969)|Coupe|1969|375|RWD|V8
+Dodge|Challenger SRT Demon|Coupe|2017|808|RWD|V8
+Dodge|Neon SRT-4|Sedan|2003|215|FWD|I4
+Dodge|Ram SRT-10|Pickup|2004|500|RWD|V10
+Dodge|Durango SRT Hellcat|SUV|2020|710|AWD|V8
+Plymouth|Superbird|Coupe|1970|375|RWD|V8
+Plymouth|Prowler|Roadster|1997|214|RWD|V6
+Pontiac|GTO (1964)|Coupe|1964|325|RWD|V8
+Pontiac|Fiero GT|Coupe|1985|140|RWD|V6
+Pontiac|Solstice GXP|Roadster|2006|260|RWD|I4
+Pontiac|Aztek|SUV|2000|185|FWD|V6
+Pontiac|G8 GXP|Sedan|2009|415|RWD|V8
+Buick|Riviera (1963)|Coupe|1963|325|RWD|V8
+Cadillac|Eldorado (1959)|Roadster|1959|345|RWD|V8
+Cadillac|CTS-V (2009)|Sedan|2008|556|RWD|V8
+Cadillac|CT5-V Blackwing|Sedan|2021|668|RWD|V8
+Cadillac|Lyriq|SUV|2022|340|RWD|Electric
+Lincoln|Continental (1961)|Sedan|1961|300|RWD|V8
+Lincoln|Navigator (1998)|SUV|1997|230|AWD|V8
+Chrysler|300C (2005)|Sedan|2004|340|RWD|V8
+Chrysler|Crossfire|Coupe|2003|215|RWD|V6
+Chrysler|Voyager (1984)|MPV|1983|96|FWD|I4
+GMC|Syclone|Pickup|1991|280|AWD|V6
+GMC|Typhoon|SUV|1992|280|AWD|V6
+Hummer|H1|SUV|1992|150|AWD|V8
+Hummer|H2|SUV|2002|316|AWD|V8
+Hummer|H3|SUV|2005|220|AWD|I5
+Jeep|Willys MB|SUV|1941|60|AWD|I4
+Jeep|Grand Cherokee Trackhawk|SUV|2017|707|AWD|V8
+Jeep|Gladiator (2019)|Pickup|2019|285|AWD|V6
+Tesla|Roadster (2008)|Roadster|2008|248|RWD|Electric
+Tesla|Model 3 Performance|Sedan|2018|450|AWD|Electric
+Tesla|Model Y Long Range|SUV|2020|384|AWD|Electric
+Tesla|Model S Plaid|Sedan|2021|1020|AWD|Electric
+Rivian|R1T|Pickup|2021|835|AWD|Electric
+Rivian|R1S|SUV|2022|835|AWD|Electric
+Holden|FX 48-215|Sedan|1948|60|RWD|I6
+Holden|Monaro (1968)|Coupe|1968|114|RWD|I6
+Holden|Commodore SS (VE)|Sedan|2006|362|RWD|V8
+Holden|Maloo R8 (VE)|Pickup|2007|415|RWD|V8`;
+const COUNTRY={"Suzuki":"Japan","Daihatsu":"Japan","Isuzu":"Japan","Infiniti":"Japan","Genesis":"S. Korea","BYD":"China","Smart":"Germany","Opel":"Germany","Peugeot":"France","Citroën":"France","DS":"France","Alpine":"France","Dacia":"Romania","Abarth":"Italy","Maserati":"Italy","Pagani":"Italy","Koenigsegg":"Sweden","Saab":"Sweden","Polestar":"Sweden","SEAT":"Spain","Škoda":"Czechia","Lada":"Russia","MG":"UK","Triumph":"UK","TVR":"UK","Morgan":"UK","Plymouth":"USA","Pontiac":"USA","Buick":"USA","Lincoln":"USA","Chrysler":"USA","GMC":"USA","Hummer":"USA","Rivian":"USA","Lucid":"USA","Holden":"Australia",Acura:"Japan","Alfa Romeo":"Italy","Aston Martin":"UK",Audi:"Germany",Bentley:"UK",BMW:"Germany",Bugatti:"France",Cadillac:"USA",Chevrolet:"USA",Dodge:"USA",Ferrari:"Italy",Fiat:"Italy",Ford:"USA",Honda:"Japan",Hyundai:"S. Korea",Jaguar:"UK",Jeep:"USA",Kia:"S. Korea",Lamborghini:"Italy",Lancia:"Italy","Land Rover":"UK",Lexus:"Japan",Lotus:"UK",Mazda:"Japan",McLaren:"UK","Mercedes-Benz":"Germany",Mini:"UK",Mitsubishi:"Japan",Nissan:"Japan",Porsche:"Germany",Renault:"France","Rolls-Royce":"UK",Subaru:"Japan",Tesla:"USA",Toyota:"Japan",Volkswagen:"Germany",Volvo:"Sweden"};
+const CONT={Japan:"Asia","S. Korea":"Asia",USA:"America",Italy:"Europe",UK:"Europe",Germany:"Europe",France:"Europe",Sweden:"Europe",Spain:"Europe",Czechia:"Europe",Romania:"Europe",Russia:"Europe",China:"Asia",Australia:"Oceania"};
+const BODY={Coupe:1,Roadster:1,Sedan:2,Wagon:2,Hatchback:2,MPV:2,SUV:3,Pickup:3};
+const CYL={I1:1,V2:2,"Flat-2":2,I3:3,V4:4,I8:8,W8:8,I2:2,I4:4,"Flat-4":4,I5:5,I6:6,V6:6,"Flat-6":6,V8:8,V10:10,V12:12,"Flat-12":12,W12:12,W16:16};
+const CARS=RAW.split("\n").map(l=>{const [make,model,body,year,hp,drive,engine]=l.split("|");return{make,model,body,year:+year,hp:+hp,drive,engine,country:COUNTRY[make],name:make+" "+model}});
+const MAX=7,$=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+
+// Daily car: a fixed shuffle, one step per local calendar day
+const shuffle=n=>{let s=20261216;const r=()=>(s=(s*48271)%2147483647)/2147483647,a=Array.from({length:n},(_,i)=>i);for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+// Day 0 keeps the car picked from the launch list, so games already started stay valid
+const first=shuffle(64)[0],order=shuffle(CARS.length);
+const dayNo=()=>{const n=new Date();return Math.round((Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())-Date.UTC(2026,11,16))/864e5)};
+const dailyTarget=d=>CARS[d===0?first:order[((d%CARS.length)+CARS.length)%CARS.length]];
+
+let mode="daily",day=dayNo(),target,guesses=[],free={target:null,guesses:[]},sel=0,matches=[];
+let stats=load("redline-stats",{played:0,won:0,streak:0,best:0,last:null});
+
+function compare(c,t){
+ const num=(a,b,tol)=>a===b?["hit",String(a)]:[Math.abs(a-b)<=tol?"near":"miss",a+(b>a?" ↑":" ↓")];
+ const cat=(a,b,near)=>[a===b?"hit":near?"near":"miss",a];
+ return[["Make",...cat(c.make,t.make,false)],["Country",...cat(c.country,t.country,CONT[c.country]===CONT[t.country])],["Body",...cat(c.body,t.body,BODY[c.body]===BODY[t.body])],["Year",...num(c.year,t.year,5)],["Power (hp)",...num(c.hp,t.hp,50)],["Drive",...cat(c.drive,t.drive,false)],["Engine",...cat(c.engine,t.engine,CYL[c.engine]!==undefined&&CYL[c.engine]===CYL[t.engine])]];
+}
+const won=()=>guesses.includes(target.name);
+const over=()=>won()||guesses.length>=MAX;
+
+function rowEl(name,fresh){
+ const d=document.createElement("div");d.className="row"+(fresh?" new":"");
+ const word={hit:"match",near:"close",miss:"no match"};
+ d.innerHTML=`<h2>${name}</h2><div class="tiles">`+compare(CARS.find(c=>c.name===name),target).map(([l,s,v],i)=>`<div class="t ${s}" style="--i:${i}" aria-label="${l}: ${v}, ${word[s]}"><small>${l}</small><b>${v}</b></div>`).join("")+"</div>";
+ return d;
+}
+function status(){
+ $("tach").innerHTML=Array.from({length:MAX},(_,i)=>`<i class="${i<guesses.length?"on":""}"></i>`).join("");
+ $("count").textContent=(mode==="daily"?`Daily car #${day+1}`:"Free play")+` · ${MAX-guesses.length} of ${MAX} guesses left`;
+ $("q").disabled=over();
+ const e=$("end");e.hidden=!over();if(!over())return;
+ e.innerHTML=`<h2>${won()?`Got it in ${guesses.length}`:"Out of guesses"}</h2><p>The car was the <strong>${target.name}</strong> (${target.year}, about ${target.hp} hp).</p>`+
+ (mode==="daily"?`<div class="stats"><div><b>${stats.played}</b>Played</div><div><b>${stats.played?Math.round(100*stats.won/stats.played):0}%</b>Won</div><div><b>${stats.streak}</b>Streak</div><div><b>${stats.best}</b>Best streak</div></div><button id="copy">Copy result</button> <button id="again">Play another car</button>`:`<button id="again">Play another car</button>`);
+ $("again").onclick=()=>{free={target:null,guesses:[]};setMode("free")};
+ if($("copy"))$("copy").onclick=ev=>{
+  const sq={hit:"🟩",near:"🟨",miss:"⬛"};
+  const text=`Redline #${day+1} ${won()?guesses.length:"X"}/${MAX}\n`+guesses.map(n=>compare(CARS.find(c=>c.name===n),target).map(x=>sq[x[1]]).join("")).join("\n");
+  const fallback=()=>{if($("share"))return;const t=document.createElement("textarea");t.id="share";t.rows=guesses.length+1;t.value=text;e.append(t);t.select()};
+  try{navigator.clipboard.writeText(text).then(()=>ev.target.textContent="Copied",fallback)}catch{fallback()}
+ };
+}
+function render(){$("rows").replaceChildren(...guesses.slice().reverse().map(n=>rowEl(n)));status()}
+
+function setMode(m){
+ mode=m;
+ if(m==="daily"){day=dayNo();target=dailyTarget(day);const s=load("redline-day",null);guesses=s&&s.day===day?s.guesses:[]}
+ else{if(!free.target){do free.target=CARS[Math.floor(Math.random()*CARS.length)];while(free.target===dailyTarget(dayNo()))}target=free.target;guesses=free.guesses}
+ $("mDaily").setAttribute("aria-pressed",m==="daily");$("mFree").setAttribute("aria-pressed",m==="free");
+ $("q").value="";close();render();
+}
+function guess(car){
+ if(over())return;
+ if(mode==="daily"&&day!==dayNo()){setMode("daily");return}
+ guesses.push(car.name);
+ if(mode==="daily"){
+  save("redline-day",{day,guesses});
+  if(over()){stats.played++;if(won()){stats.won++;stats.streak=stats.last===day-1?stats.streak+1:1;stats.best=Math.max(stats.best,stats.streak);stats.last=day}else stats.streak=0;save("redline-stats",stats)}
+ }
+ $("q").value="";close();$("rows").prepend(rowEl(car.name,true));status();
+}
+function close(){$("list").hidden=true;$("q").setAttribute("aria-expanded","false")}
+function suggest(){
+ const plain=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+ const words=plain($("q").value).split(/\s+/).filter(Boolean);
+ matches=CARS.filter(c=>!guesses.includes(c.name)&&words.every(w=>plain(c.name).includes(w))).sort((a,b)=>a.name.localeCompare(b.name));
+ sel=Math.min(sel,Math.max(0,matches.length-1));
+ $("list").innerHTML=matches.length?matches.map((c,i)=>`<li role="option" data-i="${i}" aria-selected="${i===sel}">${c.name}</li>`).join(""):"<li>No car by that name in the game. Try just the make.</li>";
+ $("list").hidden=false;$("q").setAttribute("aria-expanded","true");
+ $("list").children[sel]?.scrollIntoView({block:"nearest"});
+}
+$("q").oninput=()=>{sel=0;suggest()};
+$("q").onfocus=$("q").onclick=()=>{if($("list").hidden)suggest()};
+$("q").onblur=close;
+$("q").onkeydown=e=>{
+ if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();if(!$("list").hidden)sel=(sel+(e.key==="ArrowDown"?1:-1)+matches.length)%(matches.length||1);suggest()}
+ else if(e.key==="Enter"&&!$("list").hidden&&matches[sel]){e.preventDefault();guess(matches[sel])}
+ else if(e.key==="Escape")close();
+};
+$("list").onmousedown=e=>e.preventDefault();
+$("list").onclick=e=>{const li=e.target.closest("li[data-i]");if(li)guess(matches[+li.dataset.i])};
+$("mDaily").onclick=()=>setMode("daily");
+$("mFree").onclick=()=>setMode("free");
+setMode("daily");
+</script>
+
+</body></html>
